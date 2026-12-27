@@ -867,6 +867,8 @@ OpenD 기본 주소는 `127.0.0.1:11111`이며, `FUTU_OPEND_HOST` / `FUTU_OPEND_
 
 ### GitHub Actions 예약
 
+> 이 포크는 `00-daily-analysis.yml`의 예약(`schedule`)을 뺐습니다. 매일 자동 실행은 README의 `morning-brief.yml` + cron-job.org 방식을 쓰고, 아래 cron 설명은 예약을 직접 다시 넣을 때만 참고하세요.
+
 `.github/workflows/00-daily-analysis.yml`을 편집합니다.
 
 ```yaml

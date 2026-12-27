@@ -1,0 +1,74 @@
+name: 아침 브리핑
+
+# 예약(schedule)은 몇 시간씩 늦을 때가 있어 쓰지 않는다.
+# 정해진 시각에는 cron-job.org가 이 버튼(workflow_dispatch)을 대신 누른다.
+on:
+  workflow_dispatch:
+    inputs:
+      force_run:
+        description: '쉬는 날에도 실행 (시험할 때 체크)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: morning-brief
+  cancel-in-progress: false
+
+jobs:
+  brief:
+    name: 브리핑 만들어 보내기
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: 코드 내려받기
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Python 3.12 준비
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: 필요한 패키지 설치
+        run: pip install -r requirements.txt
+
+      # 공개 저장소의 실행 기록과 Artifacts는 다른 사람도 볼 수 있다.
+      # 그래서 자세한 기록과 보고서는 올리지 않고, 성공 여부와 실패 이유만 출력한다.
+      - name: 브리핑 실행
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          STOCK_LIST: ${{ secrets.STOCK_LIST }}
+          GEMINI_MODEL: gemini-3-flash-preview
+          REPORT_LANGUAGE: ko
+          FORCE_RUN: ${{ inputs.force_run }}
+          TZ: Asia/Seoul
+          PYTHONUTF8: '1'
+        run: python scripts/run_morning_brief.py
+
+  # 별도 작업이라 설치 실패나 시간 초과로 위 작업이 끊겨도 알림이 간다.
+  notify-failure:
+    name: 실패 알림
+    needs: brief
+    if: ${{ always() && needs.brief.result != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 디스코드로 실패 알리기
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "::error::DISCORD_WEBHOOK_URL Secret이 없어 실패 알림을 보내지 못했어요."
+            exit 1
+          fi
+          jq -n --arg url "$RUN_URL" '{username: "volcanz의 아침 브리핑", content: ("실패\n" + $url)}' |
+            curl --fail --silent --show-error --retry 3 --max-time 20 \
+              -H 'Content-Type: application/json' --data-binary @- "$DISCORD_WEBHOOK_URL"

@@ -1098,6 +1098,8 @@ def chunk_content_by_max_words(
         max_words = max_words - PAGE_MARKER_SAFE_LEN
     
     chunks = _chunk(content, max_words, special_char_len)
+    # 구분자만 남은 빈 블록이 쪽 번호만 있는 메시지로 나가지 않게 함
+    chunks = [chunk for chunk in chunks if chunk.strip()] or chunks[:1]
     if add_page_marker:
         total_chunks = len(chunks)
         for i, chunk in enumerate(chunks):

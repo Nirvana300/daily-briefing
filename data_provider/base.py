@@ -2973,6 +2973,11 @@ class DataFetcherManager:
             logger.debug(f"[매물대 분포] 기능이 꺼져 있어 {stock_code} 건너뜀")
             return None
 
+        # 매물대 데이터 소스는 모두 중국 A주 전용이라 한국·일본·대만 종목은 요청하지 않음
+        if _is_kr_market(stock_code) or _is_jp_market(stock_code) or _is_tw_market(stock_code):
+            logger.debug(f"[매물대 분포] {stock_code}은(는) 지원하지 않는 시장이라 건너뜀")
+            return None
+
         circuit_breaker = get_chip_circuit_breaker()
 
         candidate_fetchers = []

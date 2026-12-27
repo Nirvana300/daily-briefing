@@ -1,11 +1,8 @@
 name: 매일 주식 분석
 
 on:
-  # 정해진 시간에 자동 실행 - 한국 시간 평일 오전 8시 (UTC로는 전날 23:00)
-  schedule:
-    - cron: '0 23 * * 0-4'     # UTC 일~목 23:00 = 한국 시간 월~금 08:00
-  
   # 수동 실행 (Actions 탭의 Run workflow 버튼)
+  # 매일 자동 실행은 morning-brief.yml + cron-job.org가 맡으므로 예약(schedule)은 두지 않는다.
   workflow_dispatch:
     inputs:
       mode:

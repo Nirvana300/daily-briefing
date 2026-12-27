@@ -5136,6 +5136,7 @@ Output the complete Decision Dashboard in JSON format."""
 - This includes `stock_name`, `trend_prediction`, `operation_advice`, `confidence_level`, all nested dashboard text, checklist items, and every summary field.
 - Use the common Korean or original listed company name when you are confident. If not, keep the listed company name rather than inventing one.
 - When data is missing, explain it in Korean instead of Chinese.
+- `dashboard.core_conclusion.one_sentence` must be one complete Korean sentence of at most 40 characters, without any prices or percentages.
 - Even where the JSON template shows English example values (e.g. "No rush", "Risk 1:", "Post-market review", "Watch"), write them in Korean (e.g. "서두를 필요 없음", "리스크 1:", "장 마감 후 점검", "관망").
 """
         else:

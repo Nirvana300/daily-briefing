@@ -781,6 +781,8 @@ If `--stocks` is also present, the Futu portfolio wins. Scheduled mode reloads r
 
 ### GitHub Actions Schedule
 
+> This fork removed the `schedule` trigger from `00-daily-analysis.yml`. Daily runs use `morning-brief.yml` triggered by cron-job.org (see README); the cron notes below only apply if you add a schedule back.
+
 Edit `.github/workflows/00-daily-analysis.yml`:
 
 ```yaml

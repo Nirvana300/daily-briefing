@@ -490,6 +490,8 @@ git push
 
 ### 예약 실행 안내
 
+> 이 포크는 `00-daily-analysis.yml`의 예약(`schedule`)을 뺐습니다. 매일 자동 실행은 README의 `morning-brief.yml` + cron-job.org 방식을 쓰고, 아래 cron 설명은 예약을 직접 다시 넣을 때만 참고하세요.
+
 기본 설정: **월요일부터 금요일까지, 베이징 시간 18:00**(한국 시간 19:00)에 자동 실행
 
 시각 변경: `.github/workflows/00-daily-analysis.yml`의 cron 표현식을 편집합니다.

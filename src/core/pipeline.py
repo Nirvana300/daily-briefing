@@ -49,7 +49,7 @@ from src.report_language import (
     localize_trend_prediction,
     normalize_report_language,
 )
-from src.search_service import SearchService
+from src.search_service import SearchService, _korean_stock_name
 from src.analysis_context_pack_prompt import format_analysis_context_pack_prompt_section
 from src.analysis_context_pack_overview import render_analysis_context_pack_overview
 from src.market_phase_summary import MARKET_PHASE_SUMMARY_KEY, render_market_phase_summary
@@ -80,6 +80,7 @@ from src.services.analysis_context_builder import (
     PipelineAnalysisArtifacts,
 )
 from src.services.market_structure_service import MarketStructureService
+from src.services.morning_brief import build_morning_brief, pick_news
 from src.services.run_diagnostics import (
     activate_run_diagnostic_context,
     current_diagnostic_snapshot,
@@ -312,6 +313,7 @@ class StockAnalysisPipeline:
                 searxng_timeout_seconds=getattr(self.config, "searxng_timeout_seconds", None),
                 news_max_age_days=self.config.news_max_age_days,
                 news_strategy_profile=getattr(self.config, "news_strategy_profile", "short"),
+                google_news_fallback=getattr(self.config, "report_language", None) == "ko",
             )
         except Exception as exc:
             logger.warning("搜索服务初始化失败，将以无搜索模式运行: %s", exc, exc_info=True)
@@ -706,6 +708,7 @@ class StockAnalysisPipeline:
 
                 # 정보 리포트 포맷팅
                 if intel_results:
+                    self._remember_brief_news(code, stock_name, intel_results)
                     news_context = self.search_service.format_intel_report(intel_results, stock_name)
                     total_results = sum(
                         len(r.results) for r in intel_results.values() if r.success
@@ -3802,6 +3805,26 @@ class StockAnalysisPipeline:
             logger.error("대체 경로 리포트 저장 실패: %s", exc)
             return None
 
+    def _remember_brief_news(self, code: str, stock_name: str, intel_results: Dict[str, Any]) -> None:
+        """AI 분석에 넣은 최근 뉴스 중 한 건을 디스코드 브리핑용으로 기억해 둔다."""
+        # 종목별 분석은 스레드로 돌지만 서로 다른 키만 쓴다.
+        news = pick_news(
+            (intel_results.get(name) for name in ("latest_news", "risk_check", "announcements")),
+            _korean_stock_name(code) or stock_name,
+        )
+        if news:
+            self.__dict__.setdefault("_brief_news", {})[code] = news
+
+    def _build_discord_content(self, results: List[AnalysisResult], report: str) -> str:
+        """한국어 보고서면 디스코드에는 한 장 브리핑만 보내고, 긴 분석은 보고서 파일에 남긴다."""
+        if getattr(getattr(self, "config", None), "report_language", None) != "ko":
+            return report
+        try:
+            return build_morning_brief(results, self.__dict__.get("_brief_news"))
+        except Exception:
+            logger.exception("아침 브리핑을 만들지 못해 전체 보고서를 보냅니다")
+            return report
+
     def _send_notifications(
         self,
         results: List[AnalysisResult],
@@ -4207,7 +4230,9 @@ class StockAnalysisPipeline:
                     elif channel == NotificationChannel.DISCORD:
                         channel_success, channel_error = _send_channel_safely(
                             channel.value,
-                            lambda: self.notifier.send_to_discord(report),
+                            lambda: self.notifier.send_to_discord(
+                                self._build_discord_content(results, report)
+                            ),
                         )
                         non_wechat_success = channel_success or non_wechat_success
                         _record_channel_result(

@@ -18,7 +18,7 @@
 - 기본값을 바꿨어요.
   - AI 모델: Gemini 무료 등급에서 쓸 수 있는 `gemini-3-flash-preview` (원본 기본값 `gemini-3.1-pro-preview`는 무료 등급에서 쓸 수 없어요)
   - 보고서 언어: 한국어(`ko`)
-  - GitHub Actions 자동 실행: 한국 시간 평일 오전 8시
+  - GitHub Actions 자동 실행: 한국 시간 평일 오전 7시 40분 (cron-job.org 사용)
 
 ## 빠른 시작 (Windows)
 
@@ -113,26 +113,38 @@ cp .env.example .env
 2. **새 웹후크**를 만들고 보낼 채널을 고른 뒤 **웹후크 URL 복사**를 눌러요.
 3. 복사한 주소를 `DISCORD_WEBHOOK_URL`에 넣어요.
 
-## GitHub Actions로 매일 아침 8시에 자동 실행하기
+## GitHub Actions로 평일 아침 7시 40분에 자동 실행하기
 
-내 컴퓨터를 켜 두지 않아도 GitHub가 매일 대신 실행해 줘요.
+내 컴퓨터를 켜 두지 않아도 GitHub가 브리핑을 만들어 디스코드로 보내요. GitHub 자체 예약은 늦게 돌 때가 많아서, [cron-job.org](https://cron-job.org)가 정해진 시각에 실행 버튼을 대신 눌러요.
 
-1. 이 저장소 오른쪽 위의 **Fork**를 눌러 내 계정으로 복사해요.
-2. 내 포크에서 **Settings → Secrets and variables → Actions → New repository secret**으로 아래 값을 하나씩 등록해요.
-   - `GEMINI_API_KEY` (필수)
-   - `STOCK_LIST` (필수, 예: `005930.KS,000660.KS`)
-   - `TAVILY_API_KEYS` (선택)
-   - `DISCORD_WEBHOOK_URL` (선택)
-3. 내 포크의 **Actions** 탭으로 가서 워크플로 사용 버튼(I understand my workflows, go ahead and enable them)을 눌러 켜요.
-4. 바로 확인하고 싶으면 Actions 탭에서 **매일 주식 분석 → Run workflow**를 눌러요. 주말에 시험할 때는 `강제 실행` 칸을 체크하세요.
+1. 저장소의 **Actions** 탭에서 워크플로 사용을 켜요.
+2. **Settings → Secrets and variables → Actions → New repository secret**에서 아래 세 개를 등록해요.
+
+   | 이름 | 넣을 값 |
+   |---|---|
+   | `GEMINI_API_KEY` | Gemini API 키 |
+   | `DISCORD_WEBHOOK_URL` | 디스코드 웹후크 주소 |
+   | `STOCK_LIST` | 관심종목 (예: `005930.KS,000660.KS`) |
+
+3. **Actions → 아침 브리핑 → Run workflow**를 눌러 시험해요. 쉬는 날에는 `쉬는 날에도 실행`을 체크하세요.
+4. 이 저장소 하나만 고르고 **Actions: Read and write** 권한만 준 fine-grained 토큰을 만들어요.
+5. cron-job.org에 아래 설정으로 작업을 만들어요.
+
+   | 항목 | 값 |
+   |---|---|
+   | 주소 | `https://api.github.com/repos/<내 아이디>/<저장소 이름>/actions/workflows/morning-brief.yml/dispatches` |
+   | 요청 방법 | `POST` |
+   | 헤더 | `Authorization: Bearer <토큰>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2026-03-10`, `Content-Type: application/json` |
+   | 본문 | `{"ref":"main"}` |
+   | 실행 시각 | 월~금 07:40 (`40 7 * * 1-5`) |
+   | 시간대 | `Asia/Seoul` |
 
 알아 두면 좋은 점:
 
-- 실행 시각은 한국 시간 월~금 오전 8시예요(`cron: '0 23 * * 0-4'`, UTC 기준 일~목 23시). GitHub 사정으로 몇 분에서 수십 분 늦게 시작될 수 있어요.
-- 휴장일에는 분석을 건너뛰어요. 장이 열리기 전이라 전 거래일 데이터로 분석해요.
-- 보고서 언어(`ko`)와 AI 모델(`gemini-3-flash-preview`)은 기본으로 설정되어 있어요. 바꾸고 싶으면 **Variables** 탭에 `REPORT_LANGUAGE`, `GEMINI_MODEL`을 등록하면 됩니다.
-- 시장 전체 리뷰는 기본이 중국 시장(`cn`)이에요. 한국 시장으로 보려면 Variables에 `MARKET_REVIEW_REGION`을 `kr`로 등록하세요.
-- 공개 저장소에 60일 동안 아무 변화가 없으면 GitHub가 예약 실행을 멈춰요. 그때는 Actions 탭에서 다시 켜면 됩니다.
+- 하나라도 실패하면 디스코드에 "실패"와 실행 기록 링크가 와요. 한국 휴장일에는 아무것도 보내지 않아요.
+- 공개 저장소는 실행 기록도 공개돼요. 그래서 종목과 분석 내용은 기록에 남기지 않고, 보고서 파일도 올리지 않아요.
+- 토큰이 만료되면 실행 자체가 안 돼서 실패 알림도 오지 않아요. cron-job.org의 실패 메일 알림을 켜 두세요.
+- 다른 알림 채널이나 시장 전체 리뷰가 필요하면 **매일 주식 분석** 워크플로를 직접 실행하세요. 이쪽은 실행 기록에 종목과 분석 내용이 보여요.
 
 ## 더 알아보기
 

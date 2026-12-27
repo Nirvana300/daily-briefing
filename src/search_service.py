@@ -2259,6 +2259,42 @@ class SearXNGSearchProvider(BaseSearchProvider):
         )
 
 
+class GoogleNewsSearchProvider(BaseSearchProvider):
+    """API Key 없이 쓰는 Google 뉴스 RSS (한국어판). 제목·링크·날짜만 제공한다."""
+
+    def __init__(self):
+        super().__init__(["keyless"], "Google News")
+
+    def _do_search(self, query: str, api_key: str, max_results: int, days: int = 7) -> SearchResponse:
+        import xml.etree.ElementTree as ET
+        from email.utils import parsedate_to_datetime
+
+        response = _get_with_retry(
+            "https://news.google.com/rss/search",
+            headers={"User-Agent": "Mozilla/5.0"},
+            params={"q": f"{query} when:{max(1, days)}d", "hl": "ko", "gl": "KR", "ceid": "KR:ko"},
+            timeout=15,
+        )
+        response.raise_for_status()
+        results = []
+        for item in ET.fromstring(response.content).iterfind(".//item"):
+            title, url = item.findtext("title") or "", item.findtext("link") or ""
+            if not title or not url:
+                continue
+            source = item.findtext("source") or "Google News"
+            published = item.findtext("pubDate")
+            results.append(SearchResult(
+                title=title.removesuffix(f" - {source}"),
+                snippet="",
+                url=url,
+                source=source,
+                published_date=parsedate_to_datetime(published).isoformat() if published else None,
+            ))
+            if len(results) >= max_results:
+                break
+        return SearchResponse(query=query, results=results, provider=self.name)
+
+
 class SearchService:
     """
     검색 서비스
@@ -2432,6 +2468,7 @@ class SearchService:
         searxng_timeout_seconds: Optional[int] = None,
         news_max_age_days: int = 3,
         news_strategy_profile: str = "short",
+        google_news_fallback: bool = False,
     ):
         """
         검색 서비스 초기화
@@ -2447,6 +2484,7 @@ class SearchService:
             searxng_public_instances_enabled: 자체 인스턴스가 설정되지 않았을 때 공개 SearXNG 인스턴스를 자동으로 쓸지 여부
             news_max_age_days: 뉴스 최대 유효 기간(일)
             news_strategy_profile: 뉴스 기간 전략 단계 (ultra_short/short/medium/long)
+            google_news_fallback: 다른 검색 수단이 하나도 없을 때 키 없는 Google 뉴스 RSS를 쓸지 여부
         """
         self._constructor_kwargs: Dict[str, Any] = {
             "bocha_keys": list(bocha_keys or []),
@@ -2460,6 +2498,7 @@ class SearchService:
             "searxng_timeout_seconds": searxng_timeout_seconds,
             "news_max_age_days": int(news_max_age_days),
             "news_strategy_profile": news_strategy_profile,
+            "google_news_fallback": bool(google_news_fallback),
         }
         self._providers: List[BaseSearchProvider] = []
         self.news_max_age_days = max(1, news_max_age_days)
@@ -2523,6 +2562,10 @@ class SearchService:
             self._providers.insert(0, AnspireSearchProvider(anspire_keys))
             logger.info(f"Anspire Search 검색 설정 완료, API Key {len(anspire_keys)}개")
             
+        if not self._providers and google_news_fallback:
+            self._providers.append(GoogleNewsSearchProvider())
+            logger.info("검색 키가 없어 Google 뉴스 RSS를 사용합니다")
+
         if not self._providers:
             logger.warning("설정된 검색 수단이 없어 뉴스 검색 기능을 사용할 수 없습니다")
 

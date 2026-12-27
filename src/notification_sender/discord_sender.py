@@ -162,7 +162,7 @@ class DiscordSender:
         """
         payload = {
             'content': content,
-            'username': 'A股分析机器人',
+            'username': 'volcanz의 아침 브리핑',
             'avatar_url': 'https://picsum.photos/200'
         }
 
